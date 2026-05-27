@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Tic Tac Toe</title>
+
+<style>
+body{
+  margin:0;
+  background:#111;
+  color:white;
+  font-family:Arial,sans-serif;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+/* MENU */
+
+#menu{
+  position:fixed;
+  inset:0;
+  background:#111;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  z-index:10;
+}
+
+.menuTitle{
+  font-size:40px;
+  margin-bottom:30px;
+}
+
+.menuBtn{
+  width:220px;
+  padding:18px;
+  margin:10px;
+  font-size:24px;
+  border:none;
+  border-radius:14px;
+  background:#00ccff;
+  color:white;
+}
+
+/* HOME BUTTON */
+
+#homeBtn{
+  margin-bottom:12px;
+  padding:10px 20px;
+  font-size:18px;
+  border:none;
+  border-radius:12px;
+  background:#444;
+  color:white;
+}
+
+/* GAME */
+
+h2{
+  margin:12px;
+}
+
+#info{
+  margin-bottom:10px;
+  font-size:18px;
+  text-align:center;
+}
+
+/* BIG BOARD */
+
+#board{
+  display:grid;
+  grid-template-columns:repeat(3,120px);
+  gap:8px;
+}
+
+/* SMALL BOARDS */
+
+.small{
+  width:120px;
+  height:120px;
+  background:#333;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  padding:4px;
+  box-sizing:border-box;
+  position:relative;
+  transition:0.2s;
+  opacity:0.7;
+}
+
+.small.active{
+  outline:4px solid #00ffcc;
+  opacity:1;
+}
+
+.small.focused{
+  transform:scale(1.08);
+}
+
+.small.dim{
+  transform:scale(0.95);
+  opacity:0.4;
+}
+
+.small.won{
+  background:#444;
+}
+
+/* BIG WIN LETTER */
+
+.winMark{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:80px;
+  font-weight:bold;
+  opacity:0.75;
+  pointer-events:none;
+}
+
+/* CELLS */
+
+.cell{
+  background:#222;
+  margin:2px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:24px;
+  transition:0.15s;
+}
+
+/* PLAYER COLORS */
+
+.xCell{
+  color:#00ccff;
+}
+
+.oCell{
+  color:#ff5577;
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+
+<div id="menu">
+
+  <div class="menuTitle">
+    Ultimate Tic Tac Toe
+  </div>
+
+  <button class="menuBtn" onclick="startGame(1)">
+    1 Player
+  </button>
+
+  <button class="menuBtn" onclick="startGame(2)">
+    2 Player
+  </button>
+
+</div>
+
+<h2>Ultimate Tic Tac Toe</h2>
+
+<div id="info">Choose a mode</div>
+
+<button id="homeBtn" onclick="goHome()">
+  🏠 Home
+</button>
+
+<div id="board"></div>
+
+<script>
+const boardEl=document.getElementById("board");
+const info=document.getElementById("info");
+const menu=document.getElementById("menu");
+
+let mode=1;
+
+let boards;
+let big;
+let active;
+let gameOver;
+let currentPlayer;
+let lastClickBoard;
+
+/* CREATE BOARDS */
+
+for(let b=0;b<9;b++){
+
+  let small=document.createElement("div");
+
+  small.className="small";
+
+  small.dataset.board=b;
+
+  for(let c=0;c<9;c++){
+
+    let cell=document.createElement("div");
+
+    cell.className="cell";
+
+    cell.dataset.board=b;
+    cell.dataset.cell=c;
+
+    cell.onclick=()=>move(b,c);
+
+    small.appendChild(cell);
+  }
+
+  boardEl.appendChild(small);
+}
+
+/* START GAME */
+
+function startGame(players){
+
+  mode=players;
+
+  menu.style.display="none";
+
+  boards=Array(9).fill().map(()=>Array(9).fill(null));
+
+  big=Array(9).fill(null);
+
+  active=null;
+  gameOver=false;
+
+  currentPlayer="X";
+
+  lastClickBoard=null;
+
+  render();
+}
+
+/* HOME BUTTON */
+
+function goHome(){
+
+  menu.style.display="flex";
+
+  info.textContent="Choose a mode";
+}
+
+/* WIN CHECK */
+
+function winCheck(arr){
+
+  const w=[
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  for(let x of w){
+
+    if(arr[x[0]] &&
+       arr[x[0]]===arr[x[1]] &&
+       arr[x[1]]===arr[x[2]]){
+
+      return arr[x[0]];
+    }
+  }
+
+  return null;
+}
+
+/* SMART BOT */
+
+function bestMove(symbol,boardIndex){
+
+  let b=boards[boardIndex];
+
+  // WIN
+
+  for(let i=0;i<9;i++){
+
+    if(!b[i]){
+
+      b[i]=symbol;
+
+      if(winCheck(b)===symbol){
+
+        b[i]=null;
+
+        return i;
+      }
+
+      b[i]=null;
+    }
+  }
+
+  // BLOCK
+
+  let opp=symbol==="O"?"X":"O";
+
+  for(let i=0;i<9;i++){
+
+    if(!b[i]){
+
+      b[i]=opp;
+
+      if(winCheck(b)===opp){
+
+        b[i]=null;
+
+        return i;
+      }
+
+      b[i]=null;
+    }
+  }
+
+  // CENTER
+
+  if(!b[4]) return 4;
+
+  // CORNERS
+
+  let corners=[0,2,6,8].filter(i=>!b[i]);
+
+  if(corners.length){
+
+    return corners[
+      Math.floor(Math.random()*corners.length)
+    ];
+  }
+
+  // RANDOM
+
+  let free=[];
+
+  for(let i=0;i<9;i++){
+
+    if(!b[i]) free.push(i);
+  }
+
+  return free[
+    Math.floor(Math.random()*free.length)
+  ];
+}
+
+/* MOVE */
+
+function move(b,c){
+
+  if(gameOver) return;
+
+  if(big[b]) return;
+
+  if(active!==null && active!==b) return;
+
+  if(boards[b][c]) return;
+
+  boards[b][c]=currentPlayer;
+
+  let w=winCheck(boards[b]);
+
+  if(w){
+
+    big[b]=currentPlayer;
+  }
+
+  active=big[c]?null:c;
+
+  lastClickBoard=b;
+
+  checkBig();
+
+  if(gameOver){
+
+    render();
+
+    return;
+  }
+
+  // 2 PLAYER
+
+  if(mode===2){
+
+    currentPlayer=
+      currentPlayer==="X"?"O":"X";
+
+    render();
+
+    return;
+  }
+
+  // BOT
+
+  currentPlayer="O";
+
+  render();
+
+  setTimeout(botMove,350);
+}
+
+/* BOT */
+
+function botMove(){
+
+  if(gameOver) return;
+
+  let b=active;
+
+  if(b===null){
+
+    let freeBoards=[];
+
+    for(let i=0;i<9;i++){
+
+      if(!big[i]){
+
+        freeBoards.push(i);
+      }
+    }
+
+    b=freeBoards[
+      Math.floor(Math.random()*freeBoards.length)
+    ];
+  }
+
+  let c=bestMove("O",b);
+
+  boards[b][c]="O";
+
+  let w=winCheck(boards[b]);
+
+  if(w){
+
+    big[b]="O";
+  }
+
+  active=big[c]?null:c;
+
+  lastClickBoard=b;
+
+  checkBig();
+
+  currentPlayer="X";
+
+  render();
+}
+
+/* BIG WIN */
+
+function checkBig(){
+
+  let w=winCheck(big);
+
+  if(w){
+
+    gameOver=true;
+
+    if(mode===2){
+
+      info.textContent=w + " Wins 🏆";
+
+    }else{
+
+      info.textContent=
+        w==="X"
+        ? "You Win 🏆"
+        : "Bot Wins 🤖";
+    }
+  }
+}
+
+/* RENDER */
+
+function render(){
+
+  let smallBoards=
+    document.getElementsByClassName("small");
+
+  let cells=
+    document.getElementsByClassName("cell");
+
+  for(let i=0;i<smallBoards.length;i++){
+
+    smallBoards[i].classList.remove(
+      "active","focused","dim"
+    );
+
+    let old=
+      smallBoards[i].querySelector(".winMark");
+
+    if(old) old.remove();
+
+    if(big[i]){
+
+      smallBoards[i].classList.add("won");
+
+      let mark=document.createElement("div");
+
+      mark.className="winMark";
+
+      mark.textContent=big[i];
+
+      mark.style.color=
+        big[i]==="X"
+        ? "#00ccff"
+        : "#ff5577";
+
+      smallBoards[i].appendChild(mark);
+    }
+  }
+
+  /* ACTIVE BOARDS */
+
+  if(!gameOver){
+
+    if(active===null){
+
+      info.textContent=
+        currentPlayer + ": ANY BOARD";
+
+      for(let i=0;i<9;i++){
+
+        if(!big[i]){
+
+          smallBoards[i].classList.add("active");
+        }
+      }
+
+    }else{
+
+      info.textContent=
+        currentPlayer +
+        ": Play highlighted board";
+
+      smallBoards[active]
+        .classList.add("active");
+    }
+  }
+
+  /* CLICK EFFECT */
+
+  for(let i=0;i<9;i++){
+
+    if(lastClickBoard===null) continue;
+
+    if(i===lastClickBoard){
+
+      smallBoards[i].classList.add("focused");
+
+    }else{
+
+      smallBoards[i].classList.add("dim");
+    }
+  }
+
+  /* UPDATE CELLS */
+
+  for(let i=0;i<cells.length;i++){
+
+    let b=cells[i].dataset.board;
+    let c=cells[i].dataset.cell;
+
+    let value=boards[b][c];
+
+    cells[i].textContent=value || "";
+
+    cells[i].classList.remove(
+      "xCell","oCell"
+    );
+
+    if(value==="X"){
+
+      cells[i].classList.add("xCell");
+    }
+
+    if(value==="O"){
+
+      cells[i].classList.add("oCell");
+    }
+  }
+}
+</script>
+
+</body>
+</html>
+    <script  src="./script.js"></script>
+
+  </body>
+  
+</html>
